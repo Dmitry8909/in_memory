@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:17.4-bullseye
+    container_name: pgsql
+    environment:
+      POSTGRES_DB: highload
+      POSTGRES_USER: highload
+      POSTGRES_PASSWORD: highload
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "highload"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  tarantool:
+    image: tarantool/tarantool:3.0
+    container_name: tarantool
+    ports:
+      - "3301:3301"
+    volumes:
+      - ./tarantool:/opt/tarantool
+      - tarantool_data:/var/lib/tarantool
+    command: tarantool /opt/tarantool/init.lua
+
+  app:
+    build: .
+    container_name: app
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      tarantool:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://highload:highload@postgres:5432/highload
+      TARANTOOL_URL: tarantool:3301
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    name: postgres_data
+  tarantool_data:
+    name: tarantool_data
